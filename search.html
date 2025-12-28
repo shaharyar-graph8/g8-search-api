@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intent Search</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .search-header {
+            text-align: center;
+            padding: 60px 0 30px;
+        }
+        .logo {
+            font-size: 48px;
+            font-weight: bold;
+            color: #1a73e8;
+            margin-bottom: 30px;
+        }
+        .search-box {
+            display: flex;
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 1px 6px rgba(32,33,36,.28);
+            padding: 5px 20px;
+        }
+        .search-box:hover, .search-box:focus-within {
+            box-shadow: 0 1px 8px rgba(32,33,36,.35);
+        }
+        #search-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            padding: 12px 0;
+        }
+        #search-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            color: #1a73e8;
+        }
+        .stats {
+            text-align: center;
+            color: #70757a;
+            font-size: 14px;
+            margin: 20px 0;
+        }
+        .results {
+            margin-top: 20px;
+        }
+        .result-item {
+            background: white;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,.1);
+        }
+        .result-url {
+            color: #202124;
+            font-size: 12px;
+            margin-bottom: 4px;
+            word-break: break-all;
+        }
+        .result-title {
+            color: #1a0dab;
+            font-size: 18px;
+            text-decoration: none;
+            line-height: 1.3;
+        }
+        .result-title:hover { text-decoration: underline; }
+        .result-snippet {
+            color: #4d5156;
+            font-size: 14px;
+            line-height: 1.5;
+            margin-top: 8px;
+        }
+        .highlight { background: #fff3cd; padding: 1px 2px; border-radius: 2px; }
+        .no-results {
+            text-align: center;
+            color: #70757a;
+            padding: 40px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #1a73e8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="search-header">
+            <div class="logo">Intent Search</div>
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Search..." autofocus>
+                <button id="search-btn">🔍</button>
+            </div>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="results" id="results"></div>
+    </div>
+
+    <script>
+        const MEILISEARCH_URL = 'https://meilisearch-production-2c6e.up.railway.app';
+        const MEILISEARCH_KEY = 'graph8-meilisearch';
+        const INDEX_NAME = 'intent_pages';
+
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        const statsDiv = document.getElementById('stats');
+        const resultsDiv = document.getElementById('results');
+
+        let debounceTimer;
+
+        async function search(query) {
+            if (!query.trim()) {
+                statsDiv.textContent = '';
+                resultsDiv.innerHTML = '';
+                return;
+            }
+
+            resultsDiv.innerHTML = '<div class="loading">Searching...</div>';
+
+            try {
+                const response = await fetch(`${MEILISEARCH_URL}/indexes/${INDEX_NAME}/search`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${MEILISEARCH_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        q: query,
+                        limit: 20,
+                        attributesToHighlight: ['content_head', 'url'],
+                        highlightPreTag: '<span class="highlight">',
+                        highlightPostTag: '</span>'
+                    })
+                });
+
+                const data = await response.json();
+                displayResults(data);
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="no-results">Error: ${error.message}</div>`;
+            }
+        }
+
+        function displayResults(data) {
+            const { hits, estimatedTotalHits, processingTimeMs } = data;
+
+            statsDiv.textContent = `About ${estimatedTotalHits?.toLocaleString() || 0} results (${processingTimeMs}ms)`;
+
+            if (!hits || hits.length === 0) {
+                resultsDiv.innerHTML = '<div class="no-results">No results found</div>';
+                return;
+            }
+
+            resultsDiv.innerHTML = hits.map(hit => {
+                let url = hit.url || '';
+                // Add https:// if missing
+                if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                    url = 'https://' + url;
+                }
+                const content = hit._formatted?.content_head || hit.content_head || '';
+
+                // Extract domain and path
+                const urlParts = url.replace(/^https?:\/\//, '').split('/');
+                const domain = urlParts[0] || '';
+                const path = urlParts.slice(1).join('/') || '';
+
+                // Extract title from content (first sentence or segment before | or -)
+                let rawContent = content.replace(/<[^>]*>/g, ' ').trim();
+                let title = rawContent.split(/[|\-–—]/)[0].trim();
+                if (title.length > 80) {
+                    title = title.substring(0, 80) + '...';
+                }
+                if (!title || title.length < 10) {
+                    title = domain + ' - ' + path.substring(0, 50);
+                }
+
+                // Get snippet - skip nav-like content
+                let snippet = rawContent.substring(0, 400);
+                // Try to find actual content after common nav patterns
+                const contentStart = snippet.search(/\b(by|posted|published|article|story)\b/i);
+                if (contentStart > 50) {
+                    snippet = rawContent.substring(contentStart, contentStart + 250);
+                }
+                if (snippet.length > 250) {
+                    snippet = snippet.substring(0, 250) + '...';
+                }
+
+                return `
+                    <div class="result-item">
+                        <div class="result-url">${domain} › ${path.substring(0, 60)}</div>
+                        <a class="result-title" href="${url}" target="_blank">${title}</a>
+                        <div class="result-snippet">${snippet}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Event listeners
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => search(e.target.value), 300);
+        });
+
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                clearTimeout(debounceTimer);
+                search(searchInput.value);
+            }
+        });
+
+        searchBtn.addEventListener('click', () => {
+            clearTimeout(debounceTimer);
+            search(searchInput.value);
+        });
+    </script>
+</body>
+</html>

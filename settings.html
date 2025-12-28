@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meilisearch Settings</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid #334155;
+            margin-bottom: 30px;
+        }
+        h1 {
+            font-size: 24px;
+            color: #60a5fa;
+        }
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+        }
+        .stat {
+            background: #1e293b;
+            padding: 8px 16px;
+            border-radius: 8px;
+        }
+        .stat-value { color: #34d399; font-weight: bold; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 1000px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #334155;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .card h2 {
+            font-size: 16px;
+            color: #94a3b8;
+        }
+        .card-desc {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+
+        .field-list {
+            list-style: none;
+        }
+        .field-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            background: #0f172a;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: grab;
+            border: 1px solid #334155;
+            transition: all 0.2s;
+        }
+        .field-item:hover {
+            border-color: #60a5fa;
+        }
+        .field-item.dragging {
+            opacity: 0.5;
+            border-color: #60a5fa;
+        }
+        .field-rank {
+            width: 24px;
+            height: 24px;
+            background: #3b82f6;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .field-name {
+            flex: 1;
+            font-family: monospace;
+        }
+        .field-desc {
+            font-size: 12px;
+            color: #64748b;
+        }
+        .drag-handle {
+            color: #64748b;
+            cursor: grab;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-secondary {
+            background: #334155;
+            color: #e2e8f0;
+        }
+        .btn-secondary:hover { background: #475569; }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .search-section {
+            grid-column: 1 / -1;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .search-input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-size: 16px;
+        }
+        .search-input:focus {
+            outline: none;
+            border-color: #60a5fa;
+        }
+
+        .results {
+            display: grid;
+            gap: 12px;
+        }
+        .result-item {
+            background: #0f172a;
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+        .result-url {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+        .result-title {
+            color: #60a5fa;
+            font-size: 16px;
+            text-decoration: none;
+            display: block;
+            margin-bottom: 8px;
+        }
+        .result-title:hover { text-decoration: underline; }
+        .result-snippet {
+            font-size: 14px;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+        .result-meta {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+            font-size: 12px;
+            color: #64748b;
+        }
+        .result-meta span {
+            background: #1e293b;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #10b981;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            display: none;
+            animation: slideIn 0.3s;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .typo-settings {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        .typo-field label {
+            display: block;
+            font-size: 12px;
+            color: #94a3b8;
+            margin-bottom: 5px;
+        }
+        .typo-field input {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        .typo-field input:focus {
+            outline: none;
+            border-color: #60a5fa;
+        }
+
+        .info-box {
+            background: #172554;
+            border: 1px solid #1e40af;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            color: #93c5fd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Meilisearch Settings</h1>
+            <div class="stats">
+                <div class="stat">Documents: <span class="stat-value" id="doc-count">-</span></div>
+                <div class="stat">Indexing: <span class="stat-value" id="indexing-status">-</span></div>
+            </div>
+        </header>
+
+        <div class="grid">
+            <!-- Searchable Attributes -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>Searchable Attributes (Priority Order)</h2>
+                    <button class="btn btn-primary" id="save-attrs-btn" onclick="saveSearchableAttributes()">Save Order</button>
+                </div>
+                <div class="card-desc">
+                    Drag fields to reorder. Fields at the top have <strong>higher weight</strong> in search ranking.
+                    A match in "title" will rank higher than a match in "content_head".
+                </div>
+                <ul class="field-list" id="searchable-attrs">
+                    <!-- Populated by JS -->
+                </ul>
+            </div>
+
+            <!-- Ranking Rules -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>Ranking Rules</h2>
+                    <button class="btn btn-primary" onclick="saveRankingRules()">Save Rules</button>
+                </div>
+                <div class="card-desc">
+                    Drag to reorder ranking rules. Rules at top are applied first.
+                </div>
+                <ul class="field-list" id="ranking-rules">
+                    <!-- Populated by JS -->
+                </ul>
+            </div>
+
+            <!-- Typo Tolerance -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>Typo Tolerance</h2>
+                    <button class="btn btn-primary" onclick="saveTypoTolerance()">Save</button>
+                </div>
+                <div class="card-desc">
+                    Control fuzzy matching. Higher values = stricter matching (fewer typos allowed).
+                </div>
+                <div class="info-box">
+                    Example: With oneTypo=5, "price" (5 chars) allows 1 typo, matching "prise".<br>
+                    Set oneTypo=8 to require exact matches for short words like "price".
+                </div>
+                <div class="typo-settings">
+                    <div class="typo-field">
+                        <label>Min word size for 1 typo</label>
+                        <input type="number" id="typo-one" value="8" min="1" max="20">
+                    </div>
+                    <div class="typo-field">
+                        <label>Min word size for 2 typos</label>
+                        <input type="number" id="typo-two" value="12" min="1" max="20">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Reference -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>Quick Reference</h2>
+                </div>
+                <div class="info-box" style="background: #1e293b; border-color: #334155; color: #94a3b8;">
+                    <strong>Ranking Rules Explained:</strong><br><br>
+                    <strong>words</strong> - More query term matches = higher rank<br>
+                    <strong>typo</strong> - Fewer typos = higher rank<br>
+                    <strong>proximity</strong> - Terms closer together = higher rank<br>
+                    <strong>attribute</strong> - Match in higher priority field = higher rank<br>
+                    <strong>exactness</strong> - Exact word match > prefix match
+                </div>
+            </div>
+
+            <!-- Search Test -->
+            <div class="card search-section">
+                <div class="card-header">
+                    <h2>Test Search</h2>
+                    <span id="search-time" style="color: #64748b; font-size: 14px;"></span>
+                </div>
+                <div class="search-box">
+                    <input type="text" class="search-input" id="search-input" placeholder="Test your search settings...">
+                    <button class="btn btn-primary" onclick="doSearch()">Search</button>
+                </div>
+                <div class="results" id="results"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Settings updated!</div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+
+        const FIELD_DESCRIPTIONS = {
+            'title': 'Page title - highest intent signal',
+            'h1': 'Main heading - primary content focus',
+            'h2': 'Subheadings - secondary topics',
+            'h3': 'Sub-subheadings - detailed topics',
+            'meta_description': 'SEO meta description',
+            'url_path': 'URL path - intent keywords in URL',
+            'domain_root': 'Domain name',
+            'content_head': 'First 2K chars of page content',
+            'url': 'Full URL'
+        };
+
+        const RULE_DESCRIPTIONS = {
+            'words': 'More query term matches',
+            'typo': 'Fewer typos in matches',
+            'proximity': 'Terms closer together',
+            'attribute': 'Match in priority field',
+            'sort': 'Custom sort order',
+            'exactness': 'Exact word matches'
+        };
+
+        // Load initial data
+        async function loadData() {
+            try {
+                // Stats
+                const stats = await fetch(`${API_URL}/stats`).then(r => r.json());
+                document.getElementById('doc-count').textContent = stats.numberOfDocuments?.toLocaleString() || 0;
+                document.getElementById('indexing-status').textContent = stats.isIndexing ? 'Yes' : 'No';
+
+                // Searchable attributes
+                const attrs = await fetch(`${API_URL}/settings/searchable-attributes`).then(r => r.json());
+                renderSearchableAttributes(attrs.current_order || []);
+
+                // Ranking rules
+                const rules = await fetch(`${API_URL}/settings/ranking-rules`).then(r => r.json());
+                renderRankingRules(rules.current_rules || []);
+
+                // Typo tolerance
+                const typo = await fetch(`${API_URL}/settings/typo-tolerance`).then(r => r.json());
+                document.getElementById('typo-one').value = typo.minWordSizeForTypos?.oneTypo || 5;
+                document.getElementById('typo-two').value = typo.minWordSizeForTypos?.twoTypos || 9;
+
+            } catch (e) {
+                console.error('Error loading data:', e);
+            }
+        }
+
+        function renderSearchableAttributes(attrs) {
+            const list = document.getElementById('searchable-attrs');
+            list.innerHTML = attrs.map((attr, i) => `
+                <li class="field-item" draggable="true" data-field="${attr}">
+                    <span class="drag-handle">☰</span>
+                    <span class="field-rank">${i + 1}</span>
+                    <span class="field-name">${attr}</span>
+                    <span class="field-desc">${FIELD_DESCRIPTIONS[attr] || ''}</span>
+                </li>
+            `).join('');
+            initDragDrop(list);
+        }
+
+        function renderRankingRules(rules) {
+            const list = document.getElementById('ranking-rules');
+            list.innerHTML = rules.map((rule, i) => `
+                <li class="field-item" draggable="true" data-field="${rule}">
+                    <span class="drag-handle">☰</span>
+                    <span class="field-rank">${i + 1}</span>
+                    <span class="field-name">${rule}</span>
+                    <span class="field-desc">${RULE_DESCRIPTIONS[rule] || ''}</span>
+                </li>
+            `).join('');
+            initDragDrop(list);
+        }
+
+        function initDragDrop(list) {
+            const items = list.querySelectorAll('.field-item');
+            let draggedItem = null;
+
+            items.forEach(item => {
+                item.addEventListener('dragstart', () => {
+                    draggedItem = item;
+                    item.classList.add('dragging');
+                });
+
+                item.addEventListener('dragend', () => {
+                    item.classList.remove('dragging');
+                    updateRanks(list);
+                });
+
+                item.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    const afterElement = getDragAfterElement(list, e.clientY);
+                    if (afterElement) {
+                        list.insertBefore(draggedItem, afterElement);
+                    } else {
+                        list.appendChild(draggedItem);
+                    }
+                });
+            });
+        }
+
+        function getDragAfterElement(list, y) {
+            const items = [...list.querySelectorAll('.field-item:not(.dragging)')];
+            return items.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset, element: child };
+                }
+                return closest;
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        function updateRanks(list) {
+            list.querySelectorAll('.field-item').forEach((item, i) => {
+                item.querySelector('.field-rank').textContent = i + 1;
+            });
+        }
+
+        function getListOrder(listId) {
+            return [...document.getElementById(listId).querySelectorAll('.field-item')]
+                .map(item => item.dataset.field);
+        }
+
+        async function saveSearchableAttributes() {
+            const attrs = getListOrder('searchable-attrs');
+            try {
+                await fetch(`${API_URL}/settings/searchable-attributes`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ attributes: attrs })
+                });
+                showToast('Searchable attributes updated!');
+            } catch (e) {
+                showToast('Error: ' + e.message);
+            }
+        }
+
+        async function saveRankingRules() {
+            const rules = getListOrder('ranking-rules');
+            try {
+                await fetch(`${API_URL}/settings/ranking-rules`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rules })
+                });
+                showToast('Ranking rules updated!');
+            } catch (e) {
+                showToast('Error: ' + e.message);
+            }
+        }
+
+        async function saveTypoTolerance() {
+            const oneTypo = parseInt(document.getElementById('typo-one').value);
+            const twoTypos = parseInt(document.getElementById('typo-two').value);
+            try {
+                await fetch(`${API_URL}/settings/typo-tolerance`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        enabled: true,
+                        min_word_size_one_typo: oneTypo,
+                        min_word_size_two_typos: twoTypos,
+                        disable_on_words: [],
+                        disable_on_attributes: []
+                    })
+                });
+                showToast('Typo tolerance updated!');
+            } catch (e) {
+                showToast('Error: ' + e.message);
+            }
+        }
+
+        async function doSearch() {
+            const query = document.getElementById('search-input').value;
+            if (!query) return;
+
+            try {
+                const data = await fetch(`${API_URL}/search`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, limit: 10 })
+                }).then(r => r.json());
+
+                document.getElementById('search-time').textContent =
+                    `${data.estimatedTotalHits?.toLocaleString() || 0} results (${data.processingTimeMs}ms)`;
+
+                document.getElementById('results').innerHTML = data.hits.map(hit => {
+                    let url = hit.url || '';
+                    if (!url.startsWith('http')) url = 'https://' + url;
+                    const domain = hit.domain_root || url.split('/')[2] || '';
+                    const title = hit.title || hit.h1 || domain;
+                    const snippet = (hit.content_head || '').substring(0, 200);
+
+                    return `
+                        <div class="result-item">
+                            <div class="result-url">${domain}</div>
+                            <a class="result-title" href="${url}" target="_blank">${title}</a>
+                            <div class="result-snippet">${snippet}...</div>
+                            <div class="result-meta">
+                                ${hit.h1 ? `<span>H1: ${hit.h1.substring(0, 30)}</span>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('') || '<div style="color: #64748b; padding: 20px; text-align: center;">No results</div>';
+
+            } catch (e) {
+                document.getElementById('results').innerHTML = `<div style="color: #ef4444;">Error: ${e.message}</div>`;
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 3000);
+        }
+
+        // Enter key to search
+        document.getElementById('search-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') doSearch();
+        });
+
+        // Auto-refresh stats
+        setInterval(async () => {
+            try {
+                const stats = await fetch(`${API_URL}/stats`).then(r => r.json());
+                document.getElementById('doc-count').textContent = stats.numberOfDocuments?.toLocaleString() || 0;
+                document.getElementById('indexing-status').textContent = stats.isIndexing ? 'Yes' : 'No';
+            } catch (e) {}
+        }, 5000);
+
+        // Load on start
+        loadData();
+    </script>
+</body>
+</html>

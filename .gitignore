@@ -1,0 +1,23 @@
+# Binaries
+clickhouse
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+.env
+
+# Local files
+lambda/
+*.json
+*.txt
+*.md
+*.sh
+load_*.py
+create_*.sh
+test_*
+docker-compose.yml
+# Keep these
+!requirements.txt
+!railway.json
+
